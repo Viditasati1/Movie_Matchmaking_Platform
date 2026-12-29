@@ -6,7 +6,7 @@ from src.user.models import User
 from src.ticket.models import Ticket
 from src.waitlist.models import Waitlist
 from src.order.models import Order
-
+from src.user.router import router as user_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
@@ -22,4 +22,7 @@ async def get_health(db=Depends(get_db)):
     await db.execute(text("SELECT 1"))
 
     return {"status":"ok","db":"connected"}
+
+
+app.include_router(user_router)
 
