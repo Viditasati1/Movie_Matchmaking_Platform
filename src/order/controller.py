@@ -125,7 +125,7 @@ async def verify_payment_controller(
             detail="Ticket lock expired or no longer held by you.",
         )
 
-    # Atomic update: Order -> PAID, Ticket -> SOLD
+   
     order.status = "PAID"
     order.payment_id = payment_data.payment_id
     order.paid_at = now
