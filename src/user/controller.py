@@ -1,5 +1,5 @@
 from fastapi import Depends,HTTPException,status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPBearer,HTTPAuthorizationCredentials
 from sqlalchemy import or_,select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,24 +8,26 @@ from src.user.dtos import UserCreate,Userlogin
 from src.utils.db import get_db
 from src.utils.helpers import create_access_token,decode_access_token,get_password_hash,verify_password
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/users/login")
+bearer_scheme = HTTPBearer()
 
 
-async def get_current_user(token=Depends(oauth2_scheme),db:AsyncSession=Depends(get_db))->User:
-    payload=decode_access_token(token)
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    token = credentials.credentials
+    payload = decode_access_token(token)
 
     if not payload or "sub" not in payload:
-        raise HTTPException(401,"Invalid or expired token")
+        raise HTTPException(401, "Invalid or expired token")
 
-
-    user_id=int(payload["sub"])
-    result=await db.execute(select(User).where(User.id==user_id))
+    user_id = int(payload["sub"])
+    result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
 
     if not user:
-        raise HTTPException(
-            401,"User not found",
-        )
+        raise HTTPException(401, "User not found")
+
     return user
 
 
@@ -61,6 +63,6 @@ async def login_controller(credentials:Userlogin,db:AsyncSession)->dict:
         raise HTTPException(401,"Invalid email or password")
 
     access_token=create_access_token({"sub":str(user.id)})
-    return {"access_Token":access_token,"token_type":"bearer"}
+    return {"access_token":access_token,"token_type":"bearer"}
 
 
