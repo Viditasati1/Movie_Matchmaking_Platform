@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timezone,timedelta
 from decimal import Decimal
 import uuid
 
@@ -6,12 +6,12 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.order.dtos import OrderCreate, OrderPaymentVerify
+from src.order.dtos import OrderCreate, OrderPaymentVerify,OrderDisputeCreate
 from src.order.models import Order
 from src.ticket.models import Ticket
 from src.user.models import User
 
-PLATFORM_FEE_RATE = Decimal("0.05")  # 5% platform fee (0.00 bhi rakh sakte ho)
+PLATFORM_FEE_RATE = Decimal("0.05")  
 
 
 async def create_order_controller(
@@ -125,10 +125,25 @@ async def verify_payment_controller(
             detail="Ticket lock expired or no longer held by you.",
         )
 
-   
-    order.status = "PAID"
+    # Gateway signature verification (MOCK mein true hoga, RAZORPAY mein HMAC-SHA256 check)
+    gateway = get_payment_gateway(order.payment_gateway)
+    if not gateway.verify_signature(
+        order.payment_order_id or "", payment_data.payment_id, payment_data.signature
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid payment signature.",
+        )
+
+    # Escrow status + half-movie (75 min) payout release time
+    order.status = "HELD_IN_ESCROW"
     order.payment_id = payment_data.payment_id
     order.paid_at = now
+    order.payout_release_at = (
+        ticket.show_time + timedelta(minutes=75)
+        if ticket.show_time
+        else now + timedelta(minutes=75)
+    )
 
     ticket.status = "SOLD"
     ticket.locked_until = None
@@ -148,3 +163,49 @@ async def get_my_orders_controller(
         .order_by(Order.created_at.desc())
     )
     return list(result.scalars().all())
+
+
+
+async def raise_dispute_controller(
+    order_id: int,
+    payload: OrderDisputeCreate,
+    current_user: User,
+    db: AsyncSession,
+) -> Order:
+    now = datetime.now(timezone.utc)
+
+    result = await db.execute(
+        select(Order).where(Order.id == order_id).with_for_update()
+    )
+    order = result.scalar_one_or_none()
+    if not order:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Order not found.",
+        )
+
+    if order.buyer_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the buyer can raise a dispute for this order.",
+        )
+
+    if order.status != "HELD_IN_ESCROW":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot raise dispute for order with status '{order.status}'.",
+        )
+
+    if order.payout_release_at and now > order.payout_release_at:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Dispute window has expired. Payout is already due for release.",
+        )
+
+    order.status = "DISPUTED"
+    order.dispute_reason = payload.reason.strip()
+    order.disputed_at = now
+
+    await db.commit()
+    await db.refresh(order)
+    return order

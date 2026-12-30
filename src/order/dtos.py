@@ -26,5 +26,13 @@ class OrderResponse(BaseModel):
     payment_id: str | None
     paid_at: datetime | None
     created_at: datetime
+    payout_release_at: datetime | None = None
+    payout_id: str | None = None
+    dispute_reason: str | None = None
+    disputed_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class OrderDisputeCreate(BaseModel):
+     reason: str = Field(..., min_length=10, max_length=500)

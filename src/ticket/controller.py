@@ -10,15 +10,43 @@ from src.user.models import User
 
 LOCK_DURATION_MINUTES=10
 
-async def create_ticket_controller(ticket_data:TicketCreate,current_user:User,db:AsyncSession)->Ticket:
+async def create_ticket_controller(
+    ticket_data: TicketCreate,
+    current_user: User,
+    db: AsyncSession
+) -> Ticket:
+
+    existing = await db.execute(
+        select(Ticket).where(
+            Ticket.booking_id == ticket_data.booking_id.strip()
+        )
+    )
+
+    if existing.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A ticket with this booking ID is already listed.",
+        )
+
     if not current_user.upi_id:
-        raise HTTPException(400,"Please add your UPI ID in your profile before listing a ticket")
+        raise HTTPException(
+            400,
+            "Please add your UPI ID in your profile before listing a ticket"
+        )
 
-
-    new_ticket=Ticket(seller_id=current_user.id,movie_name=ticket_data.movie_name,theatre_name=ticket_data.theatre_name,show_time=ticket_data.show_time,seat_numbers=ticket_data.seat_numbers,booking_id=ticket_data.booking_id,price=ticket_data.price,proof_url=ticket_data.proof_url,status='AVAILABLE')
+    new_ticket = Ticket(
+        seller_id=current_user.id,
+        movie_name=ticket_data.movie_name,
+        theatre_name=ticket_data.theatre_name,
+        show_time=ticket_data.show_time,
+        seat_numbers=ticket_data.seat_numbers,
+        booking_id=ticket_data.booking_id,
+        price=ticket_data.price,
+        proof_url=ticket_data.proof_url,
+        status='AVAILABLE'
+    )
 
     db.add(new_ticket)
-
 
     try:
         await db.commit()
@@ -26,7 +54,10 @@ async def create_ticket_controller(ticket_data:TicketCreate,current_user:User,db
 
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(409,"This ticket (booking ID, theatre, and show time) is already listed.")
+        raise HTTPException(
+            409,
+            "This ticket (booking ID, theatre, and show time) is already listed."
+        )
 
     return new_ticket    
 

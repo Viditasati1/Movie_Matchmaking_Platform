@@ -48,6 +48,11 @@ class Ticket(Base):
         index=True
     )
 
+
+
+    booking_id = Column(String(120), unique=True, nullable=False)
+
+ 
     seat_numbers = Column(String, nullable=False)
 
     booking_id = Column(String, nullable=False)

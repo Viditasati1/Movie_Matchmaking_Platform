@@ -83,9 +83,20 @@ class Order(Base):
         nullable=False
     )
 
+    payout_release_at = Column(DateTime(timezone=True), nullable=True)
+
+    payout_id = Column(String(120), nullable=True)
+
+    dispute_reason = Column(String(500), nullable=True)
+
+    disputed_at = Column(DateTime(timezone=True), nullable=True)
+
     updated_at = Column(
         DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False
     )
+
+
+    

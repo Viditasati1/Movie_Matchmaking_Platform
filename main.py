@@ -9,6 +9,7 @@ from src.order.models import Order
 from src.user.router import router as user_router
 from src.ticket.router import router as ticket_router
 from src.order.router import router as order_router
+from src.waitlist.router import router as waitlist_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
@@ -29,4 +30,4 @@ async def get_health(db=Depends(get_db)):
 app.include_router(user_router)
 app.include_router(ticket_router)
 app.include_router(order_router)
-
+app.include_router(waitlist_router)
