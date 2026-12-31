@@ -2,7 +2,7 @@ from fastapi import Depends,HTTPException,status
 from fastapi.security import HTTPBearer,HTTPAuthorizationCredentials
 from sqlalchemy import or_,select
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from src.user.dtos import UpiUpdate
 from src.user.models import User
 from src.user.dtos import UserCreate,Userlogin
 from src.utils.db import get_db
@@ -64,5 +64,19 @@ async def login_controller(credentials:Userlogin,db:AsyncSession)->dict:
 
     access_token=create_access_token({"sub":str(user.id)})
     return {"access_token":access_token,"token_type":"bearer"}
+
+
+async def update_upi_controller(
+    payload: UpiUpdate,
+    current_user: User,
+    db: AsyncSession,
+) -> dict:
+    current_user.upi_id = payload.upi_id
+    await db.commit()
+    await db.refresh(current_user)
+    return {
+        "message": "UPI ID updated successfully.",
+        "upi_id": current_user.upi_id,
+    }
 
 

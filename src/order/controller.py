@@ -5,7 +5,7 @@ import uuid
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from src.order.gateways import get_payment_gateway
 from src.order.dtos import OrderCreate, OrderPaymentVerify,OrderDisputeCreate
 from src.order.models import Order
 from src.ticket.models import Ticket

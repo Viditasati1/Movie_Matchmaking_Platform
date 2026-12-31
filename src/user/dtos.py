@@ -1,5 +1,6 @@
 from datetime import datetime
-from pydantic import BaseModel,ConfigDict,EmailStr,Field
+from pydantic import BaseModel,ConfigDict,EmailStr,Field,field_validator
+import re
 
 class UserCreate(BaseModel):
     name:str
@@ -27,4 +28,19 @@ class Useresponse(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+
+class UpiUpdate(BaseModel):
+    upi_id: str = Field(..., min_length=5, max_length=100)
+
+    @field_validator("upi_id")
+    @classmethod
+    def validate_upi(cls, v: str) -> str:
+        pattern = r"^[\w.\-]{2,256}@[a-zA-Z]{2,64}$"
+        if not re.match(pattern, v.strip()):
+            raise ValueError("Invalid UPI ID format (e.g., name@okaxis)")
+        return v.strip().lower()    
+
+    
 

@@ -1,9 +1,8 @@
 from fastapi import APIRouter,Depends,status
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from src.user.dtos import UpiUpdate
 from src.user import controller
-
-
+from src.user.controller import get_current_user
 from src.user.models import User
 from src.user.dtos import Useresponse,TokenResponse,Userlogin,UserCreate
 from src.utils.db import get_db
@@ -24,3 +23,10 @@ async def login(credentials:Userlogin,db:AsyncSession=Depends(get_db)):
 async def get_me(current_user:User=Depends(controller.get_current_user)):
     return current_user
 
+@router.patch("/me/upi", status_code=status.HTTP_200_OK)
+async def update_upi_id(
+    payload: UpiUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await controller.update_upi_controller(payload, current_user, db)
