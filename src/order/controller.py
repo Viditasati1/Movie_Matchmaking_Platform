@@ -209,3 +209,58 @@ async def raise_dispute_controller(
     await db.commit()
     await db.refresh(order)
     return order
+
+
+
+async def release_due_payouts_controller(db: AsyncSession) -> dict:
+    now = datetime.now(timezone.utc)
+
+    # skip_locked=True taaki agar 2 workers ek saath chalein toh double payout na ho
+    result = await db.execute(
+        select(Order)
+        .where(
+            Order.status == "HELD_IN_ESCROW",
+            Order.payout_release_at <= now,
+        )
+        .with_for_update(skip_locked=True)
+    )
+    due_orders = result.scalars().all()
+
+    released = []
+    skipped = []
+
+    for order in due_orders:
+        seller_result = await db.execute(
+            select(User).where(User.id == order.seller_id)
+        )
+        seller = seller_result.scalar_one_or_none()
+
+        if not seller or not seller.upi_id:
+            skipped.append({"order_id": order.id, "reason": "Seller UPI ID missing"})
+            continue
+
+        gateway = get_payment_gateway(order.payment_gateway)
+        payout_id = gateway.transfer_to_seller(
+            seller_upi=seller.upi_id,
+            amount=order.amount,
+            reference_id=f"ord_{order.id}",
+        )
+        order.payout_id = payout_id
+        order.status = "RELEASED"
+        released.append(
+            {
+                "order_id": order.id,
+                "seller_id": seller.id,
+                "upi_id": seller.upi_id,
+                "payout_id": payout_id,
+            }
+        )
+
+    await db.commit()
+    return {
+        "processed_at": now,
+        "released_count": len(released),
+        "skipped_count": len(skipped),
+        "released": released,
+        "skipped": skipped,
+    }

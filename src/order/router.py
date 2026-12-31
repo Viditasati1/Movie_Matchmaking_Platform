@@ -58,3 +58,11 @@ async def raise_dispute(
     return await controller.raise_dispute_controller(
         order_id, payload, current_user, db
     )
+
+
+
+@router.post("/release-payouts", status_code=status.HTTP_200_OK)
+async def release_due_payouts(
+    db: AsyncSession = Depends(get_db),
+):
+    return await controller.release_due_payouts_controller(db)
