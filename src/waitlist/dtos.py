@@ -5,17 +5,20 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class WaitlistCreate(BaseModel):
     movie_name: str = Field(..., min_length=1, max_length=200)
-    city: str = Field(..., min_length=2, max_length=100)
-    max_price: Decimal = Field(..., gt=0)
+    theatre_name: str = Field(..., min_length=1, max_length=200)
+    preferred_show_time: datetime
+    max_price: Decimal | None = Field(default=None, gt=0)
 
 
 class WaitlistResponse(BaseModel):
     id: int
     user_id: int
     movie_name: str
-    city: str
-    max_price: Decimal
+    theatre_name: str
+    preferred_show_time: datetime
+    max_price: Decimal | None
     status: str
+    matched_ticket_id: int | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

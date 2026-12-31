@@ -54,3 +54,10 @@ class Waitlist(Base):
         server_default=func.now(),
         nullable=False
     )
+
+    matched_ticket_id = Column(
+        BigInteger,
+        ForeignKey("tickets.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )

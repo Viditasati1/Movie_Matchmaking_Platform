@@ -1,5 +1,5 @@
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.user.models import User
@@ -13,28 +13,30 @@ async def join_waitlist_controller(
     db: AsyncSession,
 ) -> Waitlist:
     movie_name = payload.movie_name.strip().lower()
-    city = payload.city.strip().lower()
+    theatre_name = payload.theatre_name.strip().lower()
 
-    # Duplicate active waitlist entry check
     existing_result = await db.execute(
         select(Waitlist).where(
             Waitlist.user_id == current_user.id,
             Waitlist.movie_name == movie_name,
-            Waitlist.city == city,
-            Waitlist.status == "WAITING",
+            Waitlist.theatre_name == theatre_name,
+            Waitlist.preferred_show_time == payload.preferred_show_time,
+            Waitlist.status == "ACTIVE",
         )
     )
     if existing_result.scalar_one_or_none():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="You already have an active waitlist entry for this movie and city.",
+            detail="You already have an active waitlist entry for this show.",
         )
 
     entry = Waitlist(
         user_id=current_user.id,
         movie_name=movie_name,
-        city=city,
+        theatre_name=theatre_name,
+        preferred_show_time=payload.preferred_show_time,
         max_price=payload.max_price,
+        status="ACTIVE",
     )
     db.add(entry)
     await db.commit()
@@ -73,7 +75,7 @@ async def cancel_waitlist_controller(
             detail="Not authorized to cancel this waitlist entry.",
         )
 
-    if entry.status != "WAITING":
+    if entry.status != "ACTIVE":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Cannot cancel waitlist entry with status '{entry.status}'.",
@@ -83,3 +85,29 @@ async def cancel_waitlist_controller(
     await db.commit()
     await db.refresh(entry)
     return entry
+
+
+async def match_waitlist_for_ticket(ticket, db: AsyncSession) -> list[int]:
+    """New ticket list hone par matching ACTIVE buyers ko NOTIFIED mark karta hai."""
+    result = await db.execute(
+        select(Waitlist)
+        .where(
+            Waitlist.status == "ACTIVE",
+            func.lower(Waitlist.movie_name) == ticket.movie_name.strip().lower(),
+            func.lower(Waitlist.theatre_name) == ticket.theatre_name.strip().lower(),
+            Waitlist.preferred_show_time == ticket.show_time,
+            Waitlist.user_id != ticket.seller_id,
+            (Waitlist.max_price.is_(None)) | (Waitlist.max_price >= ticket.price),
+        )
+        .order_by(Waitlist.created_at.asc())
+    )
+    matches = result.scalars().all()
+
+    matched_user_ids = []
+    for entry in matches:
+        entry.status = "NOTIFIED"
+        entry.matched_ticket_id = ticket.id
+        matched_user_ids.append(entry.user_id)
+
+    await db.commit()
+    return matched_user_ids

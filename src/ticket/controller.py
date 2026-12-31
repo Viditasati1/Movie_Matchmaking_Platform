@@ -7,8 +7,12 @@ from src.order.models import Order
 from src.ticket.dtos import TicketCreate
 from src.ticket.models import Ticket
 from src.user.models import User
+from src.waitlist.controller import match_waitlist_for_ticket
 
 LOCK_DURATION_MINUTES=10
+
+from src.waitlist.controller import match_waitlist_for_ticket
+
 
 async def create_ticket_controller(
     ticket_data: TicketCreate,
@@ -58,6 +62,8 @@ async def create_ticket_controller(
             409,
             "This ticket (booking ID, theatre, and show time) is already listed."
         )
+
+    await match_waitlist_for_ticket(new_ticket, db)
 
     return new_ticket    
 
