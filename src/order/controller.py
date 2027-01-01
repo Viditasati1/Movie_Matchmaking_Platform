@@ -35,7 +35,6 @@ async def create_order_controller(
             detail="You cannot buy your own ticket.",
         )
 
-    # Check active lock owned by current user
     if (
         ticket.status != "LOCKED"
         or ticket.locked_by != current_user.id
@@ -47,7 +46,7 @@ async def create_order_controller(
             detail="Ticket is not actively locked by you. Please lock the ticket first.",
         )
 
-    # Existing PENDING order ho toh naya duplicate banane ke bajaye wahi return kar do
+    
     existing_result = await db.execute(
         select(Order).where(
             Order.ticket_id == ticket.id,
@@ -88,7 +87,7 @@ async def verify_payment_controller(
 ) -> Order:
     now = datetime.now(timezone.utc)
 
-    # Row-level lock taaki concurrent verify calls safe rahein
+  
     result = await db.execute(
         select(Order).where(Order.id == order_id).with_for_update()
     )
@@ -105,7 +104,7 @@ async def verify_payment_controller(
             detail="You are not authorized to pay for this order.",
         )
 
-    # Idempotency check
+    
     if order.status in ("PAID", "HELD_IN_ESCROW", "RELEASED"):
         return order
 
@@ -125,7 +124,7 @@ async def verify_payment_controller(
             detail="Ticket lock expired or no longer held by you.",
         )
 
-    # Gateway signature verification (MOCK mein true hoga, RAZORPAY mein HMAC-SHA256 check)
+    
     gateway = get_payment_gateway(order.payment_gateway)
     if not gateway.verify_signature(
         order.payment_order_id or "", payment_data.payment_id, payment_data.signature
@@ -135,7 +134,7 @@ async def verify_payment_controller(
             detail="Invalid payment signature.",
         )
 
-    # Escrow status + half-movie (75 min) payout release time
+
     order.status = "HELD_IN_ESCROW"
     order.payment_id = payment_data.payment_id
     order.paid_at = now
@@ -215,7 +214,7 @@ async def raise_dispute_controller(
 async def release_due_payouts_controller(db: AsyncSession) -> dict:
     now = datetime.now(timezone.utc)
 
-    # skip_locked=True taaki agar 2 workers ek saath chalein toh double payout na ho
+  
     result = await db.execute(
         select(Order)
         .where(
@@ -264,3 +263,5 @@ async def release_due_payouts_controller(db: AsyncSession) -> dict:
         "released": released,
         "skipped": skipped,
     }
+
+
