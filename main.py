@@ -12,6 +12,10 @@ from src.ticket.router import router as ticket_router
 from src.order.router import router as order_router
 from src.waitlist.router import router as waitlist_router
 from src.waitlist.router import ws_router
+from fastapi.middleware.cors import CORSMiddleware
+
+
+
 
 
 @asynccontextmanager
@@ -24,6 +28,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="This is my movie_matchmaking_platform", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/health")
