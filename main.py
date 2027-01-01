@@ -11,6 +11,7 @@ from src.user.router import router as user_router
 from src.ticket.router import router as ticket_router
 from src.order.router import router as order_router
 from src.waitlist.router import router as waitlist_router
+from src.waitlist.router import ws_router
 
 
 @asynccontextmanager
@@ -35,3 +36,5 @@ app.include_router(user_router)
 app.include_router(ticket_router)
 app.include_router(order_router)
 app.include_router(waitlist_router)
+app.include_router(ws_router)
+

@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.user.models import User
 from src.waitlist.dtos import WaitlistCreate
 from src.waitlist.models import Waitlist
+from src.utils.ws_manager import notification_manager
 
 
 async def join_waitlist_controller(
@@ -110,4 +111,17 @@ async def match_waitlist_for_ticket(ticket, db: AsyncSession) -> list[int]:
         matched_user_ids.append(entry.user_id)
 
     await db.commit()
+
+
+    for user_id in matched_user_ids:
+        await notification_manager.send_to_user(
+            user_id=user_id,
+            message={
+                "type": "TICKET_MATCH",
+                "title": "Ticket Match Found!",
+                "message": f"A ticket for {ticket.movie_name} at {ticket.theatre_name} is now available for ₹{ticket.price}.",
+                "ticket_id": ticket.id,
+            },
+        )
+
     return matched_user_ids
