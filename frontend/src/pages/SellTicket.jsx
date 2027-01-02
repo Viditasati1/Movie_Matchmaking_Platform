@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../api";
@@ -9,6 +9,8 @@ export default function SellTicket() {
 
   // UPI state
   const [upiId, setUpiId] = useState("");
+  const [savedUpi, setSavedUpi] = useState(null);
+  const [loadingUser, setLoadingUser] = useState(true);
   const [savingUpi, setSavingUpi] = useState(false);
 
   // Ticket form state
@@ -22,9 +24,27 @@ export default function SellTicket() {
     proof_url: "",
   });
 
+  // Load current user's saved UPI ID on mount
+  useEffect(() => {
+    const fetchCurrentUser = async () => {
+      try {
+        const res = await api.get("/users/me");
+        if (res.data?.upi_id) {
+          setSavedUpi(res.data.upi_id);
+        }
+      } catch (err) {
+        console.error("Failed to fetch user profile:", err);
+      } finally {
+        setLoadingUser(false);
+      }
+    };
+    fetchCurrentUser();
+  }, []);
+
   const handleSaveUpi = async (e) => {
     e.preventDefault();
-    const cleaned = upiId.trim();
+    const cleaned = upiId.trim().toLowerCase();
+
     if (!cleaned || !cleaned.includes("@")) {
       toast.error("Valid UPI ID daalo (e.g. name@ybl)");
       return;
@@ -32,8 +52,14 @@ export default function SellTicket() {
 
     setSavingUpi(true);
     try {
-      await api.patch("/users/me/upi", { upi_id: cleaned });
-      toast.success("UPI ID saved successfully!");
+      const res = await api.patch("/users/me/upi", { upi_id: cleaned });
+      setSavedUpi(res.data.upi_id);
+
+      if (res.data.already_saved) {
+        toast(res.data.message, { icon: "ℹ️" });
+      } else {
+        toast.success(res.data.message || "UPI ID updated successfully.");
+      }
       setUpiId("");
     } catch (err) {
       toast.error(err.response?.data?.detail || "Failed to update UPI ID");
@@ -69,11 +95,24 @@ export default function SellTicket() {
     <div className="max-w-xl mx-auto px-4 py-8 space-y-6">
       {/* Payout UPI ID Card */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
-        <h2 className="text-base font-bold text-slate-900 mb-1">
-          Payout UPI ID
-        </h2>
+        <div className="flex items-center justify-between mb-1">
+          <h2 className="text-base font-bold text-slate-900">Payout UPI ID</h2>
+          {!loadingUser && (
+            savedUpi ? (
+              <span className="text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                Saved: {savedUpi}
+              </span>
+            ) : (
+              <span className="text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                Not set
+              </span>
+            )
+          )}
+        </div>
         <p className="text-xs text-slate-500 mb-3">
-          Save or update your UPI ID so escrow payouts reach you smoothly.
+          {savedUpi
+            ? "Your escrow payouts will be sent here. Enter a new UPI ID to update it."
+            : "Add your UPI ID so escrow payouts reach you smoothly."}
         </p>
 
         <form onSubmit={handleSaveUpi} className="flex flex-col sm:flex-row gap-2">
@@ -81,7 +120,7 @@ export default function SellTicket() {
             type="text"
             value={upiId}
             onChange={(e) => setUpiId(e.target.value)}
-            placeholder="e.g. yourname@ybl"
+            placeholder={savedUpi ? `Update from ${savedUpi}` : "e.g. yourname@ybl"}
             required
             className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
@@ -90,7 +129,7 @@ export default function SellTicket() {
             disabled={savingUpi}
             className="bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
-            {savingUpi ? "Saving..." : "Save UPI"}
+            {savingUpi ? "Saving..." : savedUpi ? "Update UPI" : "Save UPI"}
           </button>
         </form>
       </div>
