@@ -6,6 +6,12 @@ import api from "../api";
 export default function SellTicket() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+
+  // UPI state
+  const [upiId, setUpiId] = useState("");
+  const [savingUpi, setSavingUpi] = useState(false);
+
+  // Ticket form state
   const [form, setForm] = useState({
     movie_name: "",
     theatre_name: "",
@@ -15,6 +21,26 @@ export default function SellTicket() {
     price: "",
     proof_url: "",
   });
+
+  const handleSaveUpi = async (e) => {
+    e.preventDefault();
+    const cleaned = upiId.trim();
+    if (!cleaned || !cleaned.includes("@")) {
+      toast.error("Valid UPI ID daalo (e.g. name@ybl)");
+      return;
+    }
+
+    setSavingUpi(true);
+    try {
+      await api.patch("/users/me/upi", { upi_id: cleaned });
+      toast.success("UPI ID saved successfully!");
+      setUpiId("");
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Failed to update UPI ID");
+    } finally {
+      setSavingUpi(false);
+    }
+  };
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -40,7 +66,36 @@ export default function SellTicket() {
   };
 
   return (
-    <div className="max-w-xl mx-auto px-4 py-8">
+    <div className="max-w-xl mx-auto px-4 py-8 space-y-6">
+      {/* Payout UPI ID Card */}
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <h2 className="text-base font-bold text-slate-900 mb-1">
+          Payout UPI ID
+        </h2>
+        <p className="text-xs text-slate-500 mb-3">
+          Save or update your UPI ID so escrow payouts reach you smoothly.
+        </p>
+
+        <form onSubmit={handleSaveUpi} className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            value={upiId}
+            onChange={(e) => setUpiId(e.target.value)}
+            placeholder="e.g. yourname@ybl"
+            required
+            className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          <button
+            type="submit"
+            disabled={savingUpi}
+            className="bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          >
+            {savingUpi ? "Saving..." : "Save UPI"}
+          </button>
+        </form>
+      </div>
+
+      {/* Sell Ticket Form */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
         <h1 className="text-2xl font-bold text-slate-900 mb-1">Sell a Ticket</h1>
         <p className="text-sm text-slate-500 mb-6">
